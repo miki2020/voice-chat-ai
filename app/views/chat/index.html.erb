@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Chat - Ollama</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <%= csrf_meta_tags %>
+  <%= csp_meta_tag %>
+  <%= stylesheet_link_tag "application" %>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f5f5f5;
+    }
+    
+    .chat-container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .chat-header {
+      background: #2563eb;
+      color: white;
+      padding: 20px;
+      border-radius: 10px 10px 0 0;
+      text-align: center;
+    }
+    
+    .chat-messages {
+      flex: 1;
+      background: white;
+      padding: 20px;
+      overflow-y: auto;
+      border-left: 1px solid #e5e7eb;
+      border-right: 1px solid #e5e7eb;
+    }
+    
+    .message {
+      margin-bottom: 15px;
+      padding: 10px 15px;
+      border-radius: 10px;
+      max-width: 80%;
+      word-wrap: break-word;
+    }
+    
+    .message.user {
+      background: #2563eb;
+      color: white;
+      margin-left: auto;
+      text-align: right;
+    }
+    
+    .message.assistant {
+      background: #f3f4f6;
+      color: #1f2937;
+    }
+    
+    .message.error {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+    
+    .chat-input-container {
+      background: white;
+      padding: 20px;
+      border-radius: 0 0 10px 10px;
+      border: 1px solid #e5e7eb;
+      border-top: none;
+    }
+    
+    .chat-input-form {
+      display: flex;
+      gap: 10px;
+    }
+    
+    #message-input {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    
+    #message-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    
+    #send-button {
+      padding: 12px 24px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    
+    #send-button:hover {
+      background: #1d4ed8;
+    }
+    
+    #send-button:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+    
+    .loading {
+      display: none;
+      padding: 10px;
+      color: #6b7280;
+      font-style: italic;
+    }
+    
+    .loading.active {
+      display: block;
+    }
+    
+    .voice-controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    
+    #voice-select {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 14px;
+      background: white;
+    }
+    
+    #auto-read-button {
+      padding: 8px 16px;
+      background: #6b7280;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    
+    #auto-read-button:hover {
+      background: #4b5563;
+    }
+    
+    #auto-read-button.active {
+      background: #10b981;
+    }
+    
+    .speak-button {
+      margin-left: 8px;
+      padding: 4px 8px;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    .speak-button:hover {
+      background: #2563eb;
+    }
+    
+    .message {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    
+    .message-content {
+      flex: 1;
+      word-wrap: break-word;
+    }
+    
+    .message-content code {
+      background: #1f2937;
+      color: #10b981;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'Courier New', Consolas, monospace;
+      font-size: 14px;
+    }
+    
+    .message-content pre {
+      background: #1f2937;
+      color: #e5e7eb;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 10px 0;
+      border-left: 4px solid #10b981;
+    }
+    
+    .message-content pre code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+    
+    .message-content pre[data-language]::before {
+      content: attr(data-language);
+      display: block;
+      text-align: right;
+      font-size: 12px;
+      color: #9ca3af;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    
+    .message-content strong {
+      font-weight: 700;
+      color: inherit;
+    }
+    
+    .message-content em {
+      font-style: italic;
+      color: inherit;
+    }
+    
+    #stop-speech-button {
+      display: none;
+      padding: 8px 16px;
+      background: #ef4444;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    
+    #stop-speech-button:hover {
+      background: #dc2626;
+    }
+    
+    #toggle-settings-button {
+      padding: 8px 16px;
+      background: #8b5cf6;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    
+    #toggle-settings-button:hover {
+      background: #7c3aed;
+    }
+    
+    #mic-button {
+      padding: 12px 24px;
+      background: #10b981;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    
+    #mic-button:hover {
+      background: #059669;
+    }
+    
+    #mic-button.recording {
+      background: #ef4444;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    
+    #mic-button:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+    
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.6;
+      }
+    }
+    
+    .voice-settings {
+      padding: 15px;
+      background: #f9fafb;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    
+    .voice-settings.hidden {
+      display: none;
+    }
+    
+    .setting-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    
+    .setting-row:last-child {
+      margin-bottom: 0;
+    }
+    
+    .setting-label {
+      min-width: 100px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #374151;
+    }
+    
+    .setting-slider {
+      flex: 1;
+      height: 6px;
+      border-radius: 3px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    
+    .setting-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+    }
+    
+    .setting-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: none;
+    }
+    
+    .setting-value {
+      min-width: 40px;
+      text-align: right;
+      font-size: 14px;
+      font-weight: 600;
+      color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">
+      <h1>💬 AI Chat z Ollama</h1>
+      <p style="margin: 5px 0 0 0; opacity: 0.9;">Rozmawiaj z lokalnym modelem AI</p>
+    </div>
+    
+    <div class="chat-messages" id="chat-messages">
+      <div class="message assistant">
+        Cześć! Jestem asystentem AI uruchomionym lokalnie przez Ollama. W czym mogę Ci pomóc?
+      </div>
+    </div>
+    
+    <div class="loading" id="loading">
+      AI pisze odpowiedź...
+    </div>
+    
+    <div class="chat-input-container">
+      <div class="voice-controls">
+        <select id="voice-select" title="Wybierz głos do odczytu">
+          <option>Ładowanie głosów...</option>
+        </select>
+        <button type="button" id="auto-read-button">🔇 Auto-odczyt: OFF</button>
+        <button type="button" id="stop-speech-button">⏹️ Stop</button>
+        <button type="button" id="toggle-settings-button">⚙️ Pokaż ustawienia</button>
+      </div>
+      
+      <div id="voice-settings" class="voice-settings hidden">
+        <div class="setting-row">
+          <span class="setting-label">Prędkość:</span>
+          <input type="range" id="voice-rate" class="setting-slider" min="0.5" max="2" step="0.1" value="1.0">
+          <span class="setting-value" id="rate-value">1.0</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Wysokość:</span>
+          <input type="range" id="voice-pitch" class="setting-slider" min="0.5" max="2" step="0.1" value="1.0">
+          <span class="setting-value" id="pitch-value">1.0</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Głośność:</span>
+          <input type="range" id="voice-volume" class="setting-slider" min="0" max="1" step="0.1" value="1.0">
+          <span class="setting-value" id="volume-value">1.0</span>
+        </div>
+      </div>
+      
+      <form class="chat-input-form" id="chat-form" data-controller="chat">
+        <button type="button" id="mic-button" title="Kliknij aby dyktować (auto-wysyłka po 10s ciszy)">🎤 Dyktuj</button>
+        <input 
+          type="text" 
+          id="message-input" 
+          placeholder="Wpisz swoją wiadomość lub użyj dyktowania..." 
+          autocomplete="off"
+          required
+        >
+        <button type="submit" id="send-button">Wyślij</button>
+      </form>
+    </div>
+  </div>
+
+  <%= javascript_importmap_tags %>
+</body>
+</html>
